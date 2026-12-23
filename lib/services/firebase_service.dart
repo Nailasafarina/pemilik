@@ -8,18 +8,32 @@ import 'api_service.dart';
 class FirebaseService {
   static bool isInitialized = false;
   static String? fcmToken;
+  static String? lastInitError;
+
+  static const _webClientId =
+      '549683636235-inghi24mhs2ghkub39fs326l77jut88m.apps.googleusercontent.com';
+
+  static const _androidOptions = FirebaseOptions(
+    apiKey: 'AIzaSyBMUfX04_Af-gvT23dXmUHKNcUY6BwOGIg',
+    appId: '1:549683636235:android:0f8d936734f1daec8e3f0e',
+    messagingSenderId: '549683636235',
+    projectId: 'ayokost-app',
+    storageBucket: 'ayokost-app.firebasestorage.app',
+  );
 
   /// Inisialisasi Firebase secara aman.
-  /// Jika google-services.json / firebase_options.dart belum dipasang,
-  /// aplikasi tetap berjalan normal memakai Laravel REST API.
   static Future<void> init() async {
     try {
-      await Firebase.initializeApp();
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(options: _androidOptions);
+      }
       isInitialized = true;
+      lastInitError = null;
       await _initMessaging();
     } catch (e) {
       isInitialized = false;
-      debugPrint('Firebase belum dikonfigurasi (tambahkan google-services.json): $e');
+      lastInitError = e.toString();
+      debugPrint('Firebase init error: $e');
     }
   }
 
@@ -107,13 +121,16 @@ class FirebaseService {
   /// Login / Registrasi dengan Google (Firebase Auth + sinkron ke Laravel MySQL)
   static Future<void> signInWithGoogle() async {
     if (!isInitialized) {
+      await init();
+    }
+    if (!isInitialized) {
       throw Exception(
-        'Firebase belum dikonfigurasi. Tambahkan file google-services.json di android/app/ terlebih dahulu.',
+        'Firebase belum siap: ${lastInitError ?? "silakan jalankan ulang flutter run"}',
       );
     }
 
     final googleSignIn = GoogleSignIn.instance;
-    await googleSignIn.initialize();
+    await googleSignIn.initialize(serverClientId: _webClientId);
     final googleAccount = await googleSignIn.authenticate();
     final idToken = googleAccount.authentication.idToken;
 

@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'login.dart';
 import 'pages/data_penyewa_page.dart';
 import 'pages/ekspedisi_page.dart';
 import 'pages/kos_saya_page.dart';
@@ -108,6 +109,105 @@ class _DashboardState extends State<Dashboard> {
     }
   }
 
+  Future<void> _showProfileSheet() async {
+    final email = await ApiService.getSavedUserEmail();
+    if (!mounted) return;
+    final initial = _ownerName.isNotEmpty ? _ownerName[0].toUpperCase() : 'H';
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.black12,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 20),
+            CircleAvatar(
+              radius: 34,
+              backgroundColor: const Color(0xFFDFF5F5),
+              child: Text(
+                initial,
+                style: const TextStyle(
+                  color: Color(0xFF0F9D9D),
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _ownerName,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              email,
+              style: const TextStyle(fontSize: 13, color: Colors.black54),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDFF5F5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Pemilik Kos',
+                style: TextStyle(
+                  color: Color(0xFF0F9D9D),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Divider(),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade600,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.logout),
+                label: const Text(
+                  'Keluar (Logout)',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await FirebaseService.signOut();
+                  if (!mounted) return;
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (_) => const Login()),
+                    (_) => false,
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPage(Widget page) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
     if (mounted) {
@@ -189,17 +289,21 @@ class _DashboardState extends State<Dashboard> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  initial,
-                                  style: const TextStyle(
-                                    color: Color(0xFF166E6E),
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
+                              InkWell(
+                                onTap: _showProfileSheet,
+                                borderRadius: BorderRadius.circular(22),
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    initial,
+                                    style: const TextStyle(
+                                      color: Color(0xFF166E6E),
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ),

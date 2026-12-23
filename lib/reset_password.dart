@@ -10,11 +10,46 @@ class HalamanLupaPassword extends StatefulWidget {
 
 class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
   final TextEditingController _emailController = TextEditingController();
+  String? _emailError;
 
   @override
   void dispose() {
     _emailController.dispose();
     super.dispose();
+  }
+
+  void _kirimKode() {
+    FocusScope.of(context).unfocus();
+    final email = _emailController.text.trim();
+
+    if (email.isEmpty) {
+      setState(() => _emailError = 'Email wajib diisi terlebih dahulu');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Harap masukkan email terlebih dahulu!'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+    if (!emailRegex.hasMatch(email)) {
+      setState(() => _emailError = 'Format email tidak valid');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Format email tidak valid (contoh: nama@email.com)'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _emailError = null);
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const KonfirmasiOtp()),
+    );
   }
 
   @override
@@ -105,10 +140,14 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                      onChanged: (_) {
+                        if (_emailError != null) setState(() => _emailError = null);
+                      },
+                      onSubmitted: (_) => _kirimKode(),
                       onTapOutside: (_) => FocusScope.of(context).unfocus(),
                       decoration: InputDecoration(
                         hintText: 'Masukkan Email',
+                        errorText: _emailError,
                         filled: true,
                         fillColor: const Color(0xFFFBFBFB),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -119,6 +158,14 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: const BorderSide(color: Color(0xFF0F9D9D)),
+                        ),
+                        errorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(color: Colors.red),
+                        ),
+                        focusedErrorBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(color: Colors.red, width: 1.5),
                         ),
                       ),
                     ),
@@ -135,13 +182,7 @@ class _HalamanLupaPasswordState extends State<HalamanLupaPassword> {
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton(
-                        onPressed: () {
-                          FocusScope.of(context).unfocus();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const KonfirmasiOtp()),
-                          );
-                        },
+                        onPressed: _kirimKode,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0F9D9D),
                           shape: RoundedRectangleBorder(
