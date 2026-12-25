@@ -185,6 +185,17 @@ class ApiService {
     return _parseResponse(res);
   }
 
+  static Future<Map<String, dynamic>> updateKost(int id, Map<String, dynamic> payload) async {
+    final res = await http
+        .put(
+          Uri.parse('$baseUrl/kosts/$id'),
+          headers: await _headers(),
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parseResponse(res);
+  }
+
   static Future<void> deleteKost(int id) async {
     final res = await http
         .delete(Uri.parse('$baseUrl/kosts/$id'), headers: await _headers())
@@ -307,5 +318,45 @@ class ApiService {
         .timeout(const Duration(seconds: 15));
     final parsed = _parseResponse(res);
     return parsed['data'] as List<dynamic>;
+  }
+
+  // ==================== CHAT ====================
+
+  static Future<List<dynamic>> getChats() async {
+    final res = await http
+        .get(Uri.parse('$baseUrl/chats'), headers: await _headers())
+        .timeout(const Duration(seconds: 15));
+    final parsed = _parseResponse(res);
+    return parsed['data'] as List<dynamic>;
+  }
+
+  static Future<List<dynamic>> getChatMessages(String tenantName) async {
+    final encoded = Uri.encodeComponent(tenantName);
+    final res = await http
+        .get(Uri.parse('$baseUrl/chats/$encoded'), headers: await _headers())
+        .timeout(const Duration(seconds: 15));
+    final parsed = _parseResponse(res);
+    return parsed['data'] as List<dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> sendChatMessage({
+    required String tenantName,
+    String? message,
+    int? voiceDuration,
+    String senderRole = 'owner',
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/chats'),
+          headers: await _headers(),
+          body: jsonEncode({
+            'tenant_name': tenantName,
+            'sender_role': senderRole,
+            'message': ?message,
+            'voice_duration': ?voiceDuration,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parseResponse(res);
   }
 }

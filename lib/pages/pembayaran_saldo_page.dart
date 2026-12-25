@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../app_style.dart';
 import '../services/api_service.dart';
 
 class PembayaranSaldoPage extends StatefulWidget {
@@ -102,7 +103,7 @@ class _PembayaranSaldoPageState extends State<PembayaranSaldoPage> {
         child: _loading
             ? const Center(child: CircularProgressIndicator(color: Color(0xFF0F9D9D)))
             : ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
                 children: [
                   Container(
                     padding: const EdgeInsets.all(20),
@@ -115,9 +116,9 @@ class _PembayaranSaldoPageState extends State<PembayaranSaldoPage> {
                       children: [
                         const Text('Total Saldo Masuk (Lunas)', style: TextStyle(color: Colors.white70)),
                         const SizedBox(height: 6),
-                        Text('Rp $_totalPaid', style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+                        Text(rupiah(_totalPaid), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 6),
-                        Text('Menunggu Pembayaran: Rp $_totalPending', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text('Menunggu Pembayaran: ${rupiah(_totalPending)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -127,6 +128,7 @@ class _PembayaranSaldoPageState extends State<PembayaranSaldoPage> {
                   ..._transactions.map((item) {
                     final trx = item as Map<String, dynamic>;
                     final isPaid = trx['status'] == 'paid';
+                    final amountInt = (trx['amount'] as num?)?.toInt() ?? 0;
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(14),
@@ -138,7 +140,7 @@ class _PembayaranSaldoPageState extends State<PembayaranSaldoPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(trx['order_id']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                Text('Rp ${trx['amount']} • ${trx['payment_method']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                Text('${rupiah(amountInt)} • ${trx['payment_method']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                               ],
                             ),
                           ),
