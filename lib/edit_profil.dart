@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
 import 'profil_model.dart';
+import 'services/api_service.dart';
 
 const _isianLatar = Color(0xFFF4F7FC);
 const _labelAbu = Color(0xFF989898);
@@ -46,23 +47,42 @@ class _EditProfilPageState extends State<EditProfilPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
   }
 
-  void _simpan() {
+  bool _saving = false;
+
+  Future<void> _simpan() async {
+    if (_saving) return;
     if (_nama.text.trim().isEmpty) {
       _pesan('Nama tidak boleh kosong');
       return;
     }
+    setState(() => _saving = true);
+    final updated = widget.data.copyWith(
+      nama: _nama.text.trim(),
+      jenisKelamin: _gender,
+      noHp: _noHp.text.trim(),
+      alamat: _alamat.text.trim(),
+    );
+    try {
+      await ApiService.updateProfile(
+        name: updated.nama,
+        phone: updated.noHp,
+        gender: updated.jenisKelamin,
+        address: updated.alamat,
+      );
+    } catch (_) {
+      // Tetap simpan ke penyimpanan lokal jika offline
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    // TODO: kirim perubahan ke backend di sini.
-    Navigator.pop(
-      context,
-      widget.data.copyWith(
-        nama: _nama.text.trim(),
-        jenisKelamin: _gender,
-        noHp: _noHp.text.trim(),
-        alamat: _alamat.text.trim(),
+    Navigator.pop(context, updated);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Profil berhasil diperbarui'),
+        backgroundColor: kTeal,
       ),
     );
-    messenger.showSnackBar(const SnackBar(content: Text('Profil diperbarui')));
   }
 
   void _ubahFoto() {

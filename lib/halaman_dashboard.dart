@@ -1,12 +1,10 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'app_style.dart';
-import 'chat_list.dart';
 import 'data_penyewa.dart';
-import 'halaman_ulasan.dart';
-import 'informasi_riwayat_booking.dart';
 import 'informasi_saldo_page.dart';
 import 'kos_saya.dart';
+import 'nav_helper.dart';
 import 'notifikasi.dart';
 import 'pages/tambah_kos_page.dart';
 import 'profil.dart';
@@ -331,19 +329,12 @@ class _DashboardState extends State<Dashboard> {
       ),
       bottomNavigationBar: AppBottomNav(
         index: 2,
-        onTap: (i) {
-          if (i == 2) {
-            _loadDashboard();
-          } else if (i == 0) {
-            _openPage(const InformasiRiwayatBookingPage());
-          } else if (i == 1) {
-            _openPage(const HalamanUlasan());
-          } else if (i == 3) {
-            _openPage(const ChatListPage());
-          } else if (i == 4) {
-            _openPage(const ProfilPage());
-          }
-        },
+        onTap: (i) => navigateBottomTab(
+          context,
+          i,
+          currentIndex: 2,
+          onBerandaReload: _loadDashboard,
+        ),
       ),
     );
   }

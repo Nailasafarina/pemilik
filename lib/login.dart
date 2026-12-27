@@ -32,9 +32,10 @@ class _LoginState extends State<Login> {
     try {
       await FirebaseService.loginWithEmail(email: email, password: password);
       if (!mounted) return;
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const Dashboard()),
+        (route) => false,
       );
     } catch (e) {
       if (!mounted) return;
@@ -52,9 +53,10 @@ class _LoginState extends State<Login> {
     try {
       await FirebaseService.signInWithGoogle();
       if (!mounted) return;
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const Dashboard()),
+        (route) => false,
       );
     } catch (e) {
       if (!mounted) return;

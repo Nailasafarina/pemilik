@@ -17,6 +17,9 @@ class ApiService {
   static const _tokenKey = 'ayokost_token';
   static const _userNameKey = 'ayokost_user_name';
   static const _userEmailKey = 'ayokost_user_email';
+  static const _userPhoneKey = 'ayokost_user_phone';
+  static const _userGenderKey = 'ayokost_user_gender';
+  static const _userAddressKey = 'ayokost_user_address';
 
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -33,11 +36,31 @@ class ApiService {
     return prefs.getString(_userEmailKey) ?? 'hakim@ayokost.com';
   }
 
+  static Future<Map<String, String>> getSavedUserProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    return {
+      'name': prefs.getString(_userNameKey) ?? 'Hakim',
+      'email': prefs.getString(_userEmailKey) ?? 'hakim@ayokost.com',
+      'phone': prefs.getString(_userPhoneKey) ?? '081234567890',
+      'gender': prefs.getString(_userGenderKey) ?? 'Laki-laki',
+      'address': prefs.getString(_userAddressKey) ?? 'Pekanbaru',
+    };
+  }
+
   static Future<void> saveSession(String token, Map<String, dynamic> user) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, token);
     await prefs.setString(_userNameKey, (user['name'] ?? 'Pemilik').toString());
     await prefs.setString(_userEmailKey, (user['email'] ?? '').toString());
+    if (user['phone'] != null && user['phone'].toString().isNotEmpty) {
+      await prefs.setString(_userPhoneKey, user['phone'].toString());
+    }
+    if (user['gender'] != null && user['gender'].toString().isNotEmpty) {
+      await prefs.setString(_userGenderKey, user['gender'].toString());
+    }
+    if (user['address'] != null && user['address'].toString().isNotEmpty) {
+      await prefs.setString(_userAddressKey, user['address'].toString());
+    }
   }
 
   static Future<void> clearSession() async {
@@ -45,6 +68,9 @@ class ApiService {
     await prefs.remove(_tokenKey);
     await prefs.remove(_userNameKey);
     await prefs.remove(_userEmailKey);
+    await prefs.remove(_userPhoneKey);
+    await prefs.remove(_userGenderKey);
+    await prefs.remove(_userAddressKey);
   }
 
   static Future<Map<String, String>> _headers() async {
@@ -224,6 +250,17 @@ class ApiService {
     return _parseResponse(res);
   }
 
+  static Future<Map<String, dynamic>> updateBookingStatus(int id, String status) async {
+    final res = await http
+        .put(
+          Uri.parse('$baseUrl/bookings/$id'),
+          headers: await _headers(),
+          body: jsonEncode({'status': status}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parseResponse(res);
+  }
+
   // ==================== PAYMENTS (MIDTRANS) ====================
 
   static Future<Map<String, dynamic>> getTransactions() async {
@@ -318,6 +355,117 @@ class ApiService {
         .timeout(const Duration(seconds: 15));
     final parsed = _parseResponse(res);
     return parsed['data'] as List<dynamic>;
+  }
+
+  static Future<void> markAllNotificationsRead() async {
+    await http
+        .post(Uri.parse('$baseUrl/notifications/read-all'), headers: await _headers())
+        .timeout(const Duration(seconds: 15));
+  }
+
+  // ==================== REVIEWS / ULASAN ====================
+
+  static Future<Map<String, dynamic>> getReviews() async {
+    final res = await http
+        .get(Uri.parse('$baseUrl/reviews'), headers: await _headers())
+        .timeout(const Duration(seconds: 15));
+    final parsed = _parseResponse(res);
+    return parsed['data'] as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> replyReview(int reviewId, String ownerReply) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/reviews/$reviewId/reply'),
+          headers: await _headers(),
+          body: jsonEncode({'owner_reply': ownerReply}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parseResponse(res);
+  }
+
+  // ==================== PROFILE & PASSWORD ====================
+
+  static Future<Map<String, dynamic>> getProfile() async {
+    final res = await http
+        .get(Uri.parse('$baseUrl/auth/me'), headers: await _headers())
+        .timeout(const Duration(seconds: 15));
+    final parsed = _parseResponse(res);
+    final user = parsed['data'] as Map<String, dynamic>;
+    final token = await getToken() ?? '';
+    if (token.isNotEmpty) await saveSession(token, user);
+    return user;
+  }
+
+  static Future<Map<String, dynamic>> updateProfile({
+    required String name,
+    String? phone,
+    String? gender,
+    String? address,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_userNameKey, name);
+    if (phone != null) await prefs.setString(_userPhoneKey, phone);
+    if (gender != null) await prefs.setString(_userGenderKey, gender);
+    if (address != null) await prefs.setString(_userAddressKey, address);
+
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      return {'status': true, 'message': 'Profil disimpan secara lokal'};
+    }
+
+    final res = await http
+        .put(
+          Uri.parse('$baseUrl/auth/profile'),
+          headers: await _headers(),
+          body: jsonEncode({
+            'name': name,
+            'phone': phone,
+            'gender': gender,
+            'address': address,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    final parsed = _parseResponse(res);
+    final user = parsed['data'] as Map<String, dynamic>?;
+    if (user != null) {
+      await saveSession(token, user);
+    }
+    return parsed;
+  }
+
+  static Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/auth/change-password'),
+          headers: await _headers(),
+          body: jsonEncode({
+            'current_password': currentPassword,
+            'new_password': newPassword,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parseResponse(res);
+  }
+
+  static Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String newPassword,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/auth/reset-password'),
+          headers: await _headers(),
+          body: jsonEncode({
+            'email': email,
+            'new_password': newPassword,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parseResponse(res);
   }
 
   // ==================== CHAT ====================

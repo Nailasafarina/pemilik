@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
 import 'bantuan_cs.dart';
-import 'chat_list.dart';
 import 'edit_profil.dart';
 import 'halaman_ulasan.dart';
-import 'informasi_riwayat_booking.dart';
 import 'informasi_saldo_page.dart';
 import 'login.dart';
+import 'nav_helper.dart';
+import 'pages/ekspedisi_page.dart';
 import 'pengaturan_notifikasi.dart';
 import 'profil_model.dart';
 import 'saldo_model.dart' show kRouteSaldo;
+import 'services/api_service.dart';
 import 'services/firebase_service.dart';
 import 'ubah_kata_sandi.dart';
 
@@ -25,6 +26,43 @@ class ProfilPage extends StatefulWidget {
 
 class _ProfilPageState extends State<ProfilPage> {
   ProfilData _data = ProfilData.contoh;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final saved = await ApiService.getSavedUserProfile();
+    if (mounted) {
+      setState(() {
+        _data = ProfilData(
+          nama: saved['name'] ?? 'Hakim',
+          jenisKelamin: saved['gender'] ?? 'Laki-laki',
+          email: saved['email'] ?? 'hakim@ayokost.com',
+          noHp: saved['phone'] ?? '081234567890',
+          alamat: saved['address'] ?? 'Pekanbaru',
+        );
+      });
+    }
+    try {
+      final user = await ApiService.getProfile();
+      if (mounted) {
+        setState(() {
+          _data = ProfilData(
+            nama: (user['name'] ?? _data.nama).toString(),
+            jenisKelamin: (user['gender'] ?? _data.jenisKelamin).toString(),
+            email: (user['email'] ?? _data.email).toString(),
+            noHp: (user['phone'] ?? _data.noHp).toString(),
+            alamat: (user['address'] ?? _data.alamat).toString(),
+          );
+        });
+      }
+    } catch (_) {
+      // Gunakan data lokal tersimpan jika offline / belum ada token
+    }
+  }
 
   void _buka(Widget halaman) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => halaman));
@@ -121,6 +159,11 @@ class _ProfilPageState extends State<ProfilPage> {
                   label: 'Ulasan Saya',
                   onTap: () => _buka(const HalamanUlasan()),
                 ),
+                _BarisMenu(
+                  icon: Icons.local_shipping_outlined,
+                  label: 'Ekspedisi & Cek Ongkir',
+                  onTap: () => _buka(const EkspedisiPage()),
+                ),
               ],
             ),
             const _JudulBagian('PENGATURAN', atas: 22),
@@ -156,23 +199,7 @@ class _ProfilPageState extends State<ProfilPage> {
       ),
       bottomNavigationBar: AppBottomNav(
         index: 4,
-        onTap: (i) {
-          if (i == 4) return; // sedang di Profil
-          if (i == 2) {
-            Navigator.maybePop(context); // kembali ke Beranda
-          } else if (i == 0) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const InformasiRiwayatBookingPage(),
-              ),
-            );
-          } else if (i == 1) {
-            _buka(const HalamanUlasan());
-          } else if (i == 3) {
-            _buka(const ChatListPage());
-          }
-        },
+        onTap: (i) => navigateBottomTab(context, i, currentIndex: 4),
       ),
     );
   }

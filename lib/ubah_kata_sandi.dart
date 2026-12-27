@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
+import 'services/api_service.dart';
 
 class UbahKataSandiPage extends StatefulWidget {
   const UbahKataSandiPage({super.key});
@@ -29,7 +30,10 @@ class _UbahKataSandiPageState extends State<UbahKataSandiPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(teks)));
   }
 
-  void _simpan() {
+  bool _saving = false;
+
+  Future<void> _simpan() async {
+    if (_saving) return;
     if (_lama.text.isEmpty || _baru.text.isEmpty || _konfirmasi.text.isEmpty) {
       _pesan('Lengkapi semua kolom');
       return;
@@ -42,12 +46,27 @@ class _UbahKataSandiPageState extends State<UbahKataSandiPage> {
       _pesan('Konfirmasi kata sandi tidak sama');
       return;
     }
-    // TODO: kirim kata sandi lama & baru ke backend di sini.
-    final messenger = ScaffoldMessenger.of(context);
-    Navigator.pop(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Kata sandi berhasil diubah')),
-    );
+    setState(() => _saving = true);
+    try {
+      await ApiService.changePassword(
+        currentPassword: _lama.text,
+        newPassword: _baru.text,
+      );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Kata sandi berhasil diubah'),
+          backgroundColor: kTeal,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      _pesan('Gagal mengubah kata sandi: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override

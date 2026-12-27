@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
+import 'chat_list.dart';
 import 'data_penyewa.dart';
-import 'detail_penyewa.dart';
+import 'halaman_ulasan.dart';
+import 'informasi_saldo_page.dart';
+import 'services/api_service.dart';
 
 // Warna khusus halaman ini (di luar app_style.dart).
 const _tabAktif = Color(0xED108686);
@@ -127,39 +130,99 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     ),
   ];
 
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    setState(() => _loading = true);
+    try {
+      final list = await ApiService.getNotifications();
+      if (list.isNotEmpty && mounted) {
+        final mapped = list.map((raw) {
+          final n = raw as Map<String, dynamic>;
+          final rawType = (n['type']?.toString() ?? 'booking').toLowerCase();
+          final _Jenis jenis;
+          final _Tab tab;
+          if (rawType == 'payment') {
+            jenis = _Jenis.pembayaran;
+            tab = _Tab.booking;
+          } else if (rawType == 'chat' || rawType == 'message') {
+            jenis = _Jenis.pesan;
+            tab = _Tab.pesan;
+          } else if (rawType == 'review') {
+            jenis = _Jenis.ulasan;
+            tab = _Tab.lainnya;
+          } else {
+            jenis = _Jenis.bookingBaru;
+            tab = _Tab.booking;
+          }
+          final created = n['created_at']?.toString() ?? '';
+          final tgl = created.isNotEmpty ? created.split('T').first : 'Baru saja';
+          return _Notif(
+            jenis: jenis,
+            judul: '${n['title'] ?? 'Notifikasi'} ',
+            isi: n['body']?.toString() ?? '',
+            waktu: tgl,
+            bagian: _Bagian.hariIni,
+            tab: tab,
+            belumDibaca: n['is_read'] != true && n['is_read'] != 1,
+          );
+        }).toList();
+        setState(() {
+          _daftar
+            ..clear()
+            ..addAll(mapped);
+        });
+      }
+    } catch (_) {
+      // Fallback ke daftar lokal jika server offline
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   bool get _adaBelumDibaca => _daftar.any((n) => n.belumDibaca);
 
-  void _tandaiSemua() {
+  Future<void> _tandaiSemua() async {
     setState(() {
       for (final n in _daftar) {
         n.belumDibaca = false;
       }
     });
+    try {
+      await ApiService.markAllNotificationsRead();
+    } catch (_) {}
   }
 
   void _buka(_Notif n) {
     setState(() => n.belumDibaca = false);
-    if (n.jenis == _Jenis.bookingBaru) {
-      // Data contoh yang sama dengan Luthfi Hakim di data_penyewa.dart.
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const DetailPenyewaPage(
-            penyewa: Penyewa(
-              nama: 'Luthfi Hakim',
-              kost: 'Kost Mahogani',
-              kamar: 'Kamar 1',
-              noHp: '+62 813 3456 7890',
-              noBooking: 'BK20251011',
-              mulai: '27 Okt 2026',
-              periode: '6 bulan',
-              metodeBayar: 'Transfer bank',
-              total: 'Rp 4.800.000',
-              catatan: 'Mohon kamar lantai 1 jika tersedia.',
-            ),
-          ),
-        ),
-      );
+    switch (n.jenis) {
+      case _Jenis.bookingBaru:
+      case _Jenis.sewaBerakhir:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const DataPenyewaPage()),
+        );
+      case _Jenis.pembayaran:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const InformasiSaldoPage()),
+        );
+      case _Jenis.ulasan:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const HalamanUlasan()),
+        );
+      case _Jenis.pesan:
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ChatListPage()),
+        );
     }
   }
 
@@ -182,19 +245,30 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
             ),
           ),
           Expanded(
-            child: tampil.isEmpty
-                ? Center(
-                    child: Text(
-                      'Belum ada notifikasi',
-                      style: poppins(size: 13, color: kGreyNav),
-                    ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.only(top: 12, bottom: 24),
-                    children: [
-                      for (final bagian in _Bagian.values)
-                        ..._bagian(bagian, tampil),
-                    ],
+            child: _loading && tampil.isEmpty
+                ? const Center(child: CircularProgressIndicator(color: kTeal))
+                : RefreshIndicator(
+                    onRefresh: _loadNotifications,
+                    color: kTeal,
+                    child: tampil.isEmpty
+                        ? ListView(
+                            children: [
+                              const SizedBox(height: 120),
+                              Center(
+                                child: Text(
+                                  'Belum ada notifikasi',
+                                  style: poppins(size: 13, color: kGreyNav),
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView(
+                            padding: const EdgeInsets.only(top: 12, bottom: 24),
+                            children: [
+                              for (final bagian in _Bagian.values)
+                                ..._bagian(bagian, tampil),
+                            ],
+                          ),
                   ),
           ),
         ],

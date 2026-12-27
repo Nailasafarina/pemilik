@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_style.dart';
 import 'chat_model.dart';
 import 'chat_room.dart';
+import 'nav_helper.dart';
 import 'services/api_service.dart';
 
 const _abu = Color(0xFFAAAAAA);
@@ -15,12 +16,20 @@ class ChatListPage extends StatefulWidget {
 }
 
 class _ChatListPageState extends State<ChatListPage> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _loadChats();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadChats() async {
@@ -73,13 +82,48 @@ class _ChatListPageState extends State<ChatListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final data = daftarPercakapan;
+    final q = _query.trim().toLowerCase();
+    final data = q.isEmpty
+        ? daftarPercakapan
+        : daftarPercakapan
+            .where((p) =>
+                p.nama.toLowerCase().contains(q) ||
+                (p.terakhir?.teks?.toLowerCase().contains(q) ?? false))
+            .toList();
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
           const _ChatHeader(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Cari nama penyewa atau pesan...',
+                hintStyle: poppins(size: 13, color: _abu),
+                prefixIcon: const Icon(Icons.search, color: kTeal),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: const Color(0xFFF3F8F8),
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
           Expanded(
             child: _loading && data.isEmpty
                 ? const Center(child: CircularProgressIndicator(color: kTeal))
@@ -118,9 +162,7 @@ class _ChatListPageState extends State<ChatListPage> {
       ),
       bottomNavigationBar: AppBottomNav(
         index: 3,
-        onTap: (i) {
-          if (i == 2) Navigator.maybePop(context);
-        },
+        onTap: (i) => navigateBottomTab(context, i, currentIndex: 3),
       ),
     );
   }
@@ -147,7 +189,13 @@ class _ChatHeader extends StatelessWidget {
           children: [
             IconButton(
               icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 22),
-              onPressed: () => Navigator.maybePop(context),
+              onPressed: () {
+                if (Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                } else {
+                  navigateBottomTab(context, 2);
+                }
+              },
             ),
             Text(
               'Chat',

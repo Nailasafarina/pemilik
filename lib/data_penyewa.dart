@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
-import 'chat_list.dart';
 import 'detail_penyewa.dart';
+import 'nav_helper.dart';
 import 'services/api_service.dart';
 
 const _teal = Color(0xFF0F9D9D);
 const _tealDark = Color(0xFF156D6D);
 const _tealLight = Color(0xFFD9F1F1);
 const _background = Color(0xFFE6F8F8);
-const _greyNav = Color(0xFF797979);
 const _greyText = Color(0xFF374151);
 
 const _cardShadow = [
@@ -39,6 +38,9 @@ class Penyewa {
   final String metodeBayar;
   final String total;
   final String catatan;
+  final String lokasi;
+  final String statusPembayaran;
+  final String waktuTransaksi;
 
   const Penyewa({
     required this.nama,
@@ -51,9 +53,23 @@ class Penyewa {
     required this.metodeBayar,
     required this.total,
     required this.catatan,
+    this.lokasi = 'Pekanbaru',
+    this.statusPembayaran = 'Lunas',
+    this.waktuTransaksi = '',
   });
 
   String get inisial => nama.isEmpty ? '?' : nama[0].toUpperCase();
+
+  String get inisialDua {
+    final parts = nama
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
 }
 
 // Data contoh (sesuaikan dengan isi Figma / ganti dengan data dari API nanti)
@@ -119,7 +135,8 @@ class DataPenyewaPage extends StatefulWidget {
 
 class _DataPenyewaPageState extends State<DataPenyewaPage> {
   String _filterTerpilih = 'Semua';
-  int _navIndex = 0; // 0 Booking, 1 Ulasan, 2 Beranda, 3 Chat, 4 Profil
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
   List<Penyewa> _listPenyewa = List.of(_daftarPenyewa);
   List<dynamic> _kostsRaw = [];
   List<String> _pilihanFilterDinamis = List.of(_pilihanFilter);
@@ -129,6 +146,12 @@ class _DataPenyewaPageState extends State<DataPenyewaPage> {
   void initState() {
     super.initState();
     _loadFromApi();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   String _formatDate(String raw) {
@@ -163,6 +186,13 @@ class _DataPenyewaPageState extends State<DataPenyewaPage> {
             (kostObj?['price_per_month'] as num?)?.toInt() ??
             0;
         final id = b['id']?.toString() ?? '0';
+        final kostCity = kostObj?['city']?.toString() ?? 'Pekanbaru';
+        final rawStatus = (b['status'] ?? 'active').toString().toLowerCase();
+        final statusBayar = rawStatus == 'cancelled'
+            ? 'Dibatalkan'
+            : rawStatus == 'pending'
+                ? 'Menunggu'
+                : 'Lunas';
         return Penyewa(
           nama: b['tenant_name']?.toString() ?? '-',
           kost: kostName,
@@ -173,9 +203,11 @@ class _DataPenyewaPageState extends State<DataPenyewaPage> {
           noBooking: 'BK2026${id.padLeft(4, '0')}',
           mulai: _formatDate(b['start_date']?.toString() ?? ''),
           periode: '1 bulan',
-          metodeBayar: 'Midtrans / Transfer',
+          metodeBayar: 'Transfer Bank',
           total: rupiah(price),
           catatan: 'Status sewa: ${(b['status'] ?? 'active').toString().toUpperCase()}',
+          lokasi: kostCity.isNotEmpty ? kostCity : 'Pekanbaru',
+          statusPembayaran: statusBayar,
         );
       }).toList();
 
@@ -254,17 +286,24 @@ class _DataPenyewaPageState extends State<DataPenyewaPage> {
                 if (nameCtrl.text.trim().isEmpty) return;
                 final now = DateTime.now();
                 final nextMonth = now.add(const Duration(days: 30));
-                await ApiService.createBooking({
-                  'kost_id': selectedKostId,
-                  'tenant_name': nameCtrl.text.trim(),
-                  'tenant_phone': phoneCtrl.text.trim(),
-                  'room_number': roomCtrl.text.trim(),
-                  'start_date': now.toIso8601String().split('T').first,
-                  'end_date': nextMonth.toIso8601String().split('T').first,
-                });
-                if (!ctx.mounted) return;
-                Navigator.pop(ctx);
-                _loadFromApi();
+                try {
+                  await ApiService.createBooking({
+                    'kost_id': selectedKostId,
+                    'tenant_name': nameCtrl.text.trim(),
+                    'tenant_phone': phoneCtrl.text.trim(),
+                    'room_number': roomCtrl.text.trim(),
+                    'start_date': now.toIso8601String().split('T').first,
+                    'end_date': nextMonth.toIso8601String().split('T').first,
+                  });
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  _loadFromApi();
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Gagal menambah penyewa: $e')),
+                  );
+                }
               },
               child: const Text('Simpan', style: TextStyle(color: Colors.white)),
             ),
@@ -275,8 +314,16 @@ class _DataPenyewaPageState extends State<DataPenyewaPage> {
   }
 
   List<Penyewa> get _penyewaTampil {
-    if (_filterTerpilih == 'Semua') return _listPenyewa;
-    return _listPenyewa.where((p) => p.kost == _filterTerpilih).toList();
+    final q = _query.trim().toLowerCase();
+    return _listPenyewa.where((p) {
+      final filterOk =
+          _filterTerpilih == 'Semua' || p.kost == _filterTerpilih;
+      if (!filterOk) return false;
+      if (q.isEmpty) return true;
+      return p.nama.toLowerCase().contains(q) ||
+          p.kost.toLowerCase().contains(q) ||
+          p.kamar.toLowerCase().contains(q);
+    }).toList();
   }
 
   void _bukaDetail(Penyewa penyewa) {
@@ -301,9 +348,38 @@ class _DataPenyewaPageState extends State<DataPenyewaPage> {
         children: [
           const _Header(title: 'Data Penyewa'),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Cari nama penyewa, kost, atau kamar...',
+                hintStyle: _poppins(size: 13, color: _greyText),
+                prefixIcon: const Icon(Icons.search, color: _teal),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
               child: _FilterTabs(
                 pilihan: _pilihanFilterDinamis,
                 terpilih: _filterTerpilih,
@@ -342,20 +418,9 @@ class _DataPenyewaPageState extends State<DataPenyewaPage> {
           ),
         ],
       ),
-      bottomNavigationBar: _BottomNav(
-        index: _navIndex,
-        onTap: (i) {
-          if (i == 2) {
-            Navigator.maybePop(context);
-          } else if (i == 3) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ChatListPage()),
-            );
-          } else {
-            setState(() => _navIndex = i);
-          }
-        },
+      bottomNavigationBar: AppBottomNav(
+        index: null,
+        onTap: (i) => navigateBottomTab(context, i),
       ),
     );
   }
@@ -381,25 +446,35 @@ class _Header extends StatelessWidget {
           child: Row(
             children: [
               IconButton(
-                onPressed: () => Navigator.maybePop(context),
+                onPressed: () {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                  } else {
+                    navigateBottomTab(context, 2);
+                  }
+                },
                 icon: const Icon(Icons.arrow_back_ios_new,
                     color: Colors.white, size: 22),
               ),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: _poppins(
-                  size: 20,
-                  weight: FontWeight.w700,
-                  color: Colors.white,
-                ).copyWith(
-                  shadows: const [
-                    Shadow(
-                      offset: Offset(0, 4),
-                      blurRadius: 4,
-                      color: Color(0x40000000),
-                    ),
-                  ],
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _poppins(
+                    size: 20,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ).copyWith(
+                    shadows: const [
+                      Shadow(
+                        offset: Offset(0, 4),
+                        blurRadius: 4,
+                        color: Color(0x40000000),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -424,15 +499,14 @@ class _FilterTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < pilihan.length; i++) ...[
           if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: _FilterChipItem(
-              label: pilihan[i],
-              aktif: pilihan[i] == terpilih,
-              onTap: () => onChanged(pilihan[i]),
-            ),
+          _FilterChipItem(
+            label: pilihan[i],
+            aktif: pilihan[i] == terpilih,
+            onTap: () => onChanged(pilihan[i]),
           ),
         ],
       ],
@@ -457,9 +531,10 @@ class _FilterChipItem extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        height: 50,
+        constraints: const BoxConstraints(minWidth: 96),
+        height: 46,
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: aktif ? _teal : Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -550,41 +625,6 @@ class _PenyewaCard extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BottomNav extends StatelessWidget {
-  final int index;
-  final ValueChanged<int> onTap;
-
-  const _BottomNav({required this.index, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-      child: BottomNavigationBar(
-        currentIndex: index,
-        onTap: onTap,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        selectedItemColor: _teal,
-        unselectedItemColor: _greyNav,
-        selectedLabelStyle: _poppins(size: 12, weight: FontWeight.w600),
-        unselectedLabelStyle: _poppins(size: 12, weight: FontWeight.w600),
-        items: const [
-          BottomNavigationBarItem(
-              icon: Icon(Icons.event_note_outlined), label: 'Booking'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.star_border), label: 'Ulasan'),
-          BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Beranda'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline), label: 'Profil'),
         ],
       ),
     );

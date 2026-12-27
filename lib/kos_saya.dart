@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
-import 'chat_list.dart';
 import 'kos_model.dart';
 import 'detail_kos.dart';
 import 'edit_kos.dart';
+import 'nav_helper.dart';
 import 'pages/tambah_kos_page.dart';
 import 'services/api_service.dart';
 
@@ -15,6 +15,8 @@ class KosSayaPage extends StatefulWidget {
 }
 
 class _KosSayaPageState extends State<KosSayaPage> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
   List<Kos> _daftarKos = List.of(kosContoh);
   bool _loading = true;
 
@@ -22,6 +24,23 @@ class _KosSayaPageState extends State<KosSayaPage> {
   void initState() {
     super.initState();
     _loadKosts();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Kos> get _kosTampil {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _daftarKos;
+    return _daftarKos
+        .where((k) =>
+            k.nama.toLowerCase().contains(q) ||
+            k.kawasan.toLowerCase().contains(q) ||
+            k.alamat.toLowerCase().contains(q))
+        .toList();
   }
 
   Future<void> _loadKosts() async {
@@ -195,11 +214,37 @@ class _KosSayaPageState extends State<KosSayaPage> {
                     onRefresh: _loadKosts,
                     color: kTeal,
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(13, 19, 13, 80),
+                      padding: const EdgeInsets.fromLTRB(13, 14, 13, 80),
                       children: [
-                        _BannerJumlah(jumlah: _daftarKos.length),
-                        const SizedBox(height: 25),
-                        if (_daftarKos.isEmpty)
+                        TextField(
+                          controller: _searchCtrl,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: InputDecoration(
+                            hintText: 'Cari nama kost atau lokasi...',
+                            hintStyle: poppins(size: 13, color: kGreyText),
+                            prefixIcon: const Icon(Icons.search, color: kTeal),
+                            suffixIcon: _query.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.close, size: 18),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _query = '');
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _BannerJumlah(jumlah: _kosTampil.length),
+                        const SizedBox(height: 20),
+                        if (_kosTampil.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 32),
                             child: Center(
@@ -210,7 +255,7 @@ class _KosSayaPageState extends State<KosSayaPage> {
                             ),
                           )
                         else
-                          for (final kos in _daftarKos) ...[
+                          for (final kos in _kosTampil) ...[
                             _KosCard(kos: kos, onTap: () => _bukaDetail(kos)),
                             const SizedBox(height: 13),
                           ],
@@ -244,16 +289,7 @@ class _KosSayaPageState extends State<KosSayaPage> {
       ),
       bottomNavigationBar: AppBottomNav(
         index: null,
-        onTap: (i) {
-          if (i == 2) {
-            Navigator.maybePop(context);
-          } else if (i == 3) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ChatListPage()),
-            );
-          }
-        },
+        onTap: (i) => navigateBottomTab(context, i),
       ),
     );
   }

@@ -271,50 +271,54 @@ class AppBottomNav extends StatelessWidget {
           BoxShadow(color: Color(0x1A000000), blurRadius: 8, offset: Offset(0, -2)),
         ],
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onTap(i),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: i == index ? kTealLight : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Icon(
-                            i == index
-                                ? _items[i].icon
-                                : _items[i].icon,
-                            size: 24,
-                            color: i == index ? kTeal : kGreyNav,
-                          ),
+      child: Material(
+        color: Colors.transparent,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => onTap(i),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: i == index ? kTealLight : Colors.transparent,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(
+                                _items[i].icon,
+                                size: 24,
+                                color: i == index ? kTeal : kGreyNav,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _items[i].label,
+                              style: poppins(
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: i == index ? const Color(0xFF374151) : kGreyNav,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _items[i].label,
-                          style: poppins(
-                            size: 12,
-                            weight: FontWeight.w600,
-                            color: i == index ? const Color(0xFF374151) : kGreyNav,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

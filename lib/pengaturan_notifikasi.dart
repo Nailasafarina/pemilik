@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_style.dart';
 
 /// Pengaturan notifikasi (beda dengan notifikasi.dart yang berisi daftar notifikasi).
@@ -11,10 +12,34 @@ class PengaturanNotifikasiPage extends StatefulWidget {
 }
 
 class _PengaturanNotifikasiPageState extends State<PengaturanNotifikasiPage> {
-  // TODO: simpan ke penyimpanan lokal / backend (mis. shared_preferences).
+  static const _kBooking = 'notif_pref_booking';
+  static const _kPembayaran = 'notif_pref_pembayaran';
+  static const _kChat = 'notif_pref_chat';
+
   bool _bookingBaru = true;
   bool _pembayaran = true;
   bool _pesanChat = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _bookingBaru = prefs.getBool(_kBooking) ?? true;
+      _pembayaran = prefs.getBool(_kPembayaran) ?? true;
+      _pesanChat = prefs.getBool(_kChat) ?? true;
+    });
+  }
+
+  Future<void> _savePref(String key, bool val) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, val);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,19 +72,28 @@ class _PengaturanNotifikasiPageState extends State<PengaturanNotifikasiPage> {
                       _BarisSwitch(
                         label: 'Booking baru',
                         nilai: _bookingBaru,
-                        onChanged: (v) => setState(() => _bookingBaru = v),
+                        onChanged: (v) {
+                          setState(() => _bookingBaru = v);
+                          _savePref(_kBooking, v);
+                        },
                       ),
                       const _Garis(),
                       _BarisSwitch(
                         label: 'Pembayaran diterima',
                         nilai: _pembayaran,
-                        onChanged: (v) => setState(() => _pembayaran = v),
+                        onChanged: (v) {
+                          setState(() => _pembayaran = v);
+                          _savePref(_kPembayaran, v);
+                        },
                       ),
                       const _Garis(),
                       _BarisSwitch(
                         label: 'Pesan chat',
                         nilai: _pesanChat,
-                        onChanged: (v) => setState(() => _pesanChat = v),
+                        onChanged: (v) {
+                          setState(() => _pesanChat = v);
+                          _savePref(_kChat, v);
+                        },
                       ),
                     ],
                   ),

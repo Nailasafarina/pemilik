@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
-import 'halaman_dashboard.dart';
+import 'nav_helper.dart';
 
 class DetailBookingPage extends StatelessWidget {
   final String noBooking;
@@ -89,29 +89,13 @@ class DetailBookingPage extends StatelessWidget {
         index: 0,
         onTap: (i) {
           if (i == 0) {
-            // Kembali ke riwayat/informasi booking
             if (Navigator.canPop(context)) {
               Navigator.pop(context);
-            }
-          } else if (i == 2) {
-            // Kembali ke Beranda (Dashboard)
-            if (Navigator.canPop(context)) {
-              Navigator.popUntil(context, (route) => route.isFirst);
             } else {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const Dashboard()),
-              );
+              navigateBottomTab(context, 0);
             }
           } else {
-            final menuNames = ['Booking', 'Ulasan', 'Beranda', 'Chat', 'Profil'];
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Halaman ${menuNames[i]} segera hadir'),
-                duration: const Duration(seconds: 1),
-              ),
-            );
+            navigateBottomTab(context, i);
           }
         },
       ),

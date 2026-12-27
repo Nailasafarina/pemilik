@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_style.dart';
+import 'hubungi_cs.dart';
 import 'saldo_model.dart';
 import 'saldo_widgets.dart';
 
@@ -16,9 +17,9 @@ class TransaksiGagalPage extends StatelessWidget {
   ];
 
   void _hubungiCs(BuildContext context) {
-    // TODO: arahkan ke WhatsApp / halaman chat CS
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Fitur hubungi CS belum tersedia')),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const HubungiCsPage()),
     );
   }
 
