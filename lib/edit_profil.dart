@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_style.dart';
 import 'profil_model.dart';
 import 'services/api_service.dart';
@@ -22,6 +25,7 @@ class _EditProfilPageState extends State<EditProfilPage> {
   late final TextEditingController _noHp;
   late final TextEditingController _alamat;
   late String _gender;
+  String? _fotoPath;
 
   @override
   void initState() {
@@ -32,6 +36,7 @@ class _EditProfilPageState extends State<EditProfilPage> {
     _gender = _pilihanGender.contains(widget.data.jenisKelamin)
         ? widget.data.jenisKelamin
         : _pilihanGender.first;
+    _fotoPath = widget.data.fotoPath;
   }
 
   @override
@@ -61,7 +66,12 @@ class _EditProfilPageState extends State<EditProfilPage> {
       jenisKelamin: _gender,
       noHp: _noHp.text.trim(),
       alamat: _alamat.text.trim(),
+      fotoPath: _fotoPath,
     );
+    if (_fotoPath != null && _fotoPath!.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('ayokost_profile_photo', _fotoPath!);
+    }
     try {
       await ApiService.updateProfile(
         name: updated.nama,
@@ -83,6 +93,23 @@ class _EditProfilPageState extends State<EditProfilPage> {
         backgroundColor: kTeal,
       ),
     );
+  }
+
+  Future<void> _pilihFoto(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('ayokost_profile_photo', picked.path);
+      if (mounted) {
+        setState(() => _fotoPath = picked.path);
+      }
+    } catch (e) {
+      if (mounted) _pesan('Gagal membuka kamera/galeri: $e');
+    }
   }
 
   void _ubahFoto() {
@@ -107,8 +134,7 @@ class _EditProfilPageState extends State<EditProfilPage> {
                 label: 'Ambil Foto',
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  // TODO: image_picker -> ImageSource.camera
-                  _pesan('Tambahkan paket image_picker untuk mengambil foto');
+                  _pilihFoto(ImageSource.camera);
                 },
               ),
               const SizedBox(height: 10),
@@ -117,8 +143,7 @@ class _EditProfilPageState extends State<EditProfilPage> {
                 label: 'Pilih Foto',
                 onTap: () {
                   Navigator.pop(sheetContext);
-                  // TODO: image_picker -> ImageSource.gallery
-                  _pesan('Tambahkan paket image_picker untuk memilih foto');
+                  _pilihFoto(ImageSource.gallery);
                 },
               ),
               const SizedBox(height: 14),
@@ -239,7 +264,13 @@ class _EditProfilPageState extends State<EditProfilPage> {
                       top: top + 96,
                       left: 0,
                       right: 0,
-                      child: Center(child: _FotoProfil(onKamera: _ubahFoto)),
+                      child: Center(
+                        child: _FotoProfil(
+                          nama: _nama.text,
+                          fotoPath: _fotoPath,
+                          onKamera: _ubahFoto,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -323,11 +354,19 @@ class _EditProfilPageState extends State<EditProfilPage> {
 }
 
 class _FotoProfil extends StatelessWidget {
+  final String nama;
+  final String? fotoPath;
   final VoidCallback onKamera;
-  const _FotoProfil({required this.onKamera});
+  const _FotoProfil({
+    required this.nama,
+    this.fotoPath,
+    required this.onKamera,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final adaFoto = fotoPath != null && fotoPath!.isNotEmpty && File(fotoPath!).existsSync();
+
     return SizedBox(
       width: 125,
       height: 125,
@@ -339,11 +378,12 @@ class _FotoProfil extends StatelessWidget {
               color: Colors.white,
               shape: BoxShape.circle,
             ),
-            child: const CircleAvatar(
+            child: CircleAvatar(
               radius: 59,
               backgroundColor: kTealLight,
-              // TODO: ganti dengan foto profil (NetworkImage / FileImage).
-              child: Icon(Icons.person, size: 64, color: kTeal),
+              backgroundImage: adaFoto
+                  ? FileImage(File(fotoPath!)) as ImageProvider
+                  : const AssetImage('assets/profil_default.jpg'),
             ),
           ),
           Positioned(

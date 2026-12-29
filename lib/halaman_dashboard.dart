@@ -93,7 +93,6 @@ class _DashboardState extends State<Dashboard> {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
-    final initial = _ownerName.isNotEmpty ? _ownerName[0].toUpperCase() : 'H';
 
     return Scaffold(
       backgroundColor: kBackground,
@@ -184,6 +183,7 @@ class _DashboardState extends State<Dashboard> {
                               child: Container(
                                 width: 44,
                                 height: 44,
+                                padding: const EdgeInsets.all(2),
                                 decoration: const BoxDecoration(
                                   color: Colors.white,
                                   shape: BoxShape.circle,
@@ -195,14 +195,8 @@ class _DashboardState extends State<Dashboard> {
                                     ),
                                   ],
                                 ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  initial,
-                                  style: poppins(
-                                    size: 19,
-                                    weight: FontWeight.w700,
-                                    color: kTealDark,
-                                  ),
+                                child: const CircleAvatar(
+                                  backgroundImage: AssetImage('assets/profil_default.jpg'),
                                 ),
                               ),
                             ),

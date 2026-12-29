@@ -5,6 +5,7 @@ class ProfilData {
   final String email;
   final String noHp;
   final String alamat;
+  final String? fotoPath;
 
   const ProfilData({
     required this.nama,
@@ -12,6 +13,7 @@ class ProfilData {
     required this.email,
     required this.noHp,
     required this.alamat,
+    this.fotoPath,
   });
 
   /// Data contoh dari Figma.
@@ -29,6 +31,7 @@ class ProfilData {
     String? jenisKelamin,
     String? noHp,
     String? alamat,
+    String? fotoPath,
   }) {
     return ProfilData(
       nama: nama ?? this.nama,
@@ -36,6 +39,7 @@ class ProfilData {
       email: email,
       noHp: noHp ?? this.noHp,
       alamat: alamat ?? this.alamat,
+      fotoPath: fotoPath ?? this.fotoPath,
     );
   }
 

@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app_style.dart';
 import 'bantuan_cs.dart';
 import 'edit_profil.dart';
@@ -33,16 +35,24 @@ class _ProfilPageState extends State<ProfilPage> {
     _loadProfile();
   }
 
+  String _nonEmpty(dynamic value, String fallback) {
+    final s = value?.toString().trim() ?? '';
+    return s.isEmpty ? fallback : s;
+  }
+
   Future<void> _loadProfile() async {
     final saved = await ApiService.getSavedUserProfile();
+    final prefs = await SharedPreferences.getInstance();
+    final savedPhoto = prefs.getString('ayokost_profile_photo');
     if (mounted) {
       setState(() {
         _data = ProfilData(
-          nama: saved['name'] ?? 'Hakim',
-          jenisKelamin: saved['gender'] ?? 'Laki-laki',
-          email: saved['email'] ?? 'hakim@ayokost.com',
-          noHp: saved['phone'] ?? '081234567890',
-          alamat: saved['address'] ?? 'Pekanbaru',
+          nama: _nonEmpty(saved['name'], 'Muhammad Hakim'),
+          jenisKelamin: _nonEmpty(saved['gender'], 'Laki-laki'),
+          email: _nonEmpty(saved['email'], 'hakim@ayokost.com'),
+          noHp: _nonEmpty(saved['phone'], '081234567890'),
+          alamat: _nonEmpty(saved['address'], 'Pekanbaru, Riau'),
+          fotoPath: savedPhoto,
         );
       });
     }
@@ -51,11 +61,12 @@ class _ProfilPageState extends State<ProfilPage> {
       if (mounted) {
         setState(() {
           _data = ProfilData(
-            nama: (user['name'] ?? _data.nama).toString(),
-            jenisKelamin: (user['gender'] ?? _data.jenisKelamin).toString(),
-            email: (user['email'] ?? _data.email).toString(),
-            noHp: (user['phone'] ?? _data.noHp).toString(),
-            alamat: (user['address'] ?? _data.alamat).toString(),
+            nama: _nonEmpty(user['name'], _data.nama),
+            jenisKelamin: _nonEmpty(user['gender'], _data.jenisKelamin),
+            email: _nonEmpty(user['email'], _data.email),
+            noHp: _nonEmpty(user['phone'], _data.noHp),
+            alamat: _nonEmpty(user['address'], _data.alamat),
+            fotoPath: savedPhoto ?? _data.fotoPath,
           );
         });
       }
@@ -239,11 +250,14 @@ class _KartuProfil extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 40,
                   backgroundColor: kTealLight,
-                  // TODO: ganti dengan foto profil (NetworkImage / FileImage).
-                  child: Icon(Icons.person, size: 44, color: kTeal),
+                  backgroundImage: (data.fotoPath != null &&
+                          data.fotoPath!.isNotEmpty &&
+                          File(data.fotoPath!).existsSync())
+                      ? FileImage(File(data.fotoPath!)) as ImageProvider
+                      : const AssetImage('assets/profil_default.jpg'),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
