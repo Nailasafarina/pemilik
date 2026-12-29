@@ -18,6 +18,18 @@ class HalamanAwal extends StatelessWidget {
               fit: BoxFit.cover,
             ),
           ),
+          // Logo AyoKost berwarna hijau toska di tengah agak ke atas
+          Align(
+            alignment: const Alignment(0, -0.32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32.0),
+              child: Image.asset(
+                'assets/images/logo_ayokost.png',
+                width: 235,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
           // Tombol interaktif asli Flutter
           Align(
             alignment: Alignment.bottomCenter,

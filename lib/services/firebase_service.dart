@@ -30,10 +30,32 @@ class FirebaseService {
       isInitialized = true;
       lastInitError = null;
       await _initMessaging();
+      await _autoSyncCurrentUser();
     } catch (e) {
       isInitialized = false;
       lastInitError = e.toString();
       debugPrint('Firebase init error: $e');
+    }
+  }
+
+  /// Jika user sudah pernah login di Firebase Auth, otomatis sinkronkan ulang
+  /// UID + FCM token ke backend Laravel saat aplikasi dibuka/di-restart.
+  static Future<void> _autoSyncCurrentUser() async {
+    if (!isInitialized) return;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && (user.email?.isNotEmpty ?? false)) {
+        await ApiService.firebaseSync(
+          firebaseUid: user.uid,
+          email: user.email!,
+          name: (user.displayName != null && user.displayName!.trim().isNotEmpty)
+              ? user.displayName!.trim()
+              : user.email!.split('@').first,
+          fcmToken: fcmToken,
+        );
+      }
+    } catch (e) {
+      debugPrint('Auto sync Firebase ke Laravel dilewati: $e');
     }
   }
 
