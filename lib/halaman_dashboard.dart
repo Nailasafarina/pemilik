@@ -55,11 +55,13 @@ class _DashboardState extends State<Dashboard> {
     try {
       final savedName = await ApiService.getSavedUserName();
       final data = await ApiService.getDashboard();
+      final withdrawn = await SaldoStore.getTotalWithdrawn();
       if (mounted) {
+        final rawBalance = (data['total_balance'] as num?)?.toInt() ?? 0;
         setState(() {
           _ownerName = data['owner_name']?.toString() ?? savedName;
           _activeTenants = (data['active_tenants'] as num?)?.toInt() ?? 0;
-          _totalBalance = (data['total_balance'] as num?)?.toInt() ?? 0;
+          _totalBalance = (rawBalance - withdrawn).clamp(0, rawBalance);
           _unreadNotifications = (data['unread_notifications'] as num?)?.toInt() ?? 0;
           _latestTenants = data['latest_tenants'] as List<dynamic>? ?? [];
         });

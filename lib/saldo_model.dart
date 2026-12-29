@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'services/api_service.dart';
 
 const kRouteSaldo = '/informasi-saldo';
@@ -156,15 +157,23 @@ class SaldoStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _withdrawnKey = 'ayokost_total_withdrawn';
+
+  static Future<int> getTotalWithdrawn() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_withdrawnKey) ?? 0;
+  }
+
   Future<void> syncFromApi() async {
     try {
       final res = await ApiService.getTransactions();
       final summary = res['summary'] as Map<String, dynamic>? ?? {};
       final totalPaid = (summary['total_paid'] as num?)?.toInt();
       final rows = res['data'] as List<dynamic>? ?? [];
+      final withdrawn = await getTotalWithdrawn();
 
       if (totalPaid != null) {
-        saldo = totalPaid;
+        saldo = (totalPaid - withdrawn).clamp(0, totalPaid);
         pendapatanBulanIni = totalPaid;
       }
 
@@ -213,9 +222,12 @@ class SaldoStore extends ChangeNotifier {
     );
 
     if (hasil.berhasil) {
-      saldo -= jumlah;
+      saldo = (saldo - jumlah).clamp(0, saldo);
       totalDitarik += jumlah;
       jumlahPenarikan += 1;
+      final prefs = await SharedPreferences.getInstance();
+      final prevWithdrawn = prefs.getInt(_withdrawnKey) ?? 0;
+      await prefs.setInt(_withdrawnKey, prevWithdrawn + jumlah);
       riwayat.insert(0, hasil);
       transaksi.insert(
         0,

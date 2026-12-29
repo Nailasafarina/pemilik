@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../app_style.dart';
+import '../saldo_model.dart';
 import '../services/api_service.dart';
 
 class PembayaranSaldoPage extends StatefulWidget {
@@ -28,11 +29,13 @@ class _PembayaranSaldoPageState extends State<PembayaranSaldoPage> {
     try {
       final trxRes = await ApiService.getTransactions();
       final bookings = await ApiService.getBookings();
+      final withdrawn = await SaldoStore.getTotalWithdrawn();
       final summary = trxRes['summary'] as Map<String, dynamic>? ?? {};
       if (mounted) {
+        final rawPaid = (summary['total_paid'] as num?)?.toInt() ?? 0;
         setState(() {
           _transactions = trxRes['data'] as List<dynamic>? ?? [];
-          _totalPaid = (summary['total_paid'] as num?)?.toInt() ?? 0;
+          _totalPaid = (rawPaid - withdrawn).clamp(0, rawPaid);
           _totalPending = (summary['total_pending'] as num?)?.toInt() ?? 0;
           _bookings = bookings;
         });
