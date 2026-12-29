@@ -43,6 +43,8 @@ dependencies:
   firebase_messaging: ^17.1.0
   google_maps_flutter: ^2.20.1
   url_launcher: ^6.3.3
+  image_picker: ^1.2.4
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

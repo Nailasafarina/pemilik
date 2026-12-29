@@ -4,6 +4,8 @@ class Pesan {
   final String waktu;
   final int? durasiVoice; // detik; kalau tidak null berarti voice note
   final List<double> gelombang; // 0..1, untuk tampilan voice note
+  final String? imagePath; // path foto lokal dari kamera/galeri
+  final String? locationUrl; // link Google Maps jika berbagi lokasi
 
   const Pesan({
     this.teks,
@@ -11,6 +13,8 @@ class Pesan {
     required this.waktu,
     this.durasiVoice,
     this.gelombang = const [],
+    this.imagePath,
+    this.locationUrl,
   });
 
   bool get voiceNote => durasiVoice != null;

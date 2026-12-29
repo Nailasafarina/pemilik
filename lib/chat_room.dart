@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'app_style.dart';
 import 'chat_model.dart';
 import 'call_page.dart';
@@ -228,6 +232,90 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     );
   }
 
+  Future<void> _pilihDokumen() async {
+    try {
+      final files = await FilePicker.pickFiles();
+      if (files.isEmpty) return;
+      final nama = files.first.name;
+      _kirimTeksKhusus('📄 $nama');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuka file: $e')),
+      );
+    }
+  }
+
+  Future<void> _ambilFoto(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: source, imageQuality: 80);
+      if (picked == null) return;
+      final label = source == ImageSource.camera
+          ? '📷 ${picked.name}'
+          : '🖼️ ${picked.name}';
+      setState(() {
+        _p.pesan.add(
+          Pesan(
+            teks: label,
+            dariSaya: true,
+            waktu: waktuSekarang(),
+            imagePath: picked.path,
+          ),
+        );
+      });
+      _gulirKeBawah();
+      ApiService.sendChatMessage(tenantName: _p.nama, message: label)
+          .catchError((_) => <String, dynamic>{});
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuka kamera/galeri: $e')),
+      );
+    }
+  }
+
+  Future<void> _kirimLokasi() async {
+    double lat = 0.5071;
+    double lng = 101.4478;
+    String namaKos = 'Lokasi Kos Saya';
+
+    try {
+      final kosts = await ApiService.getKosts();
+      if (kosts.isNotEmpty) {
+        final first = kosts.first as Map<String, dynamic>;
+        namaKos = first['name']?.toString() ?? namaKos;
+        lat = (first['latitude'] as num?)?.toDouble() ?? lat;
+        lng = (first['longitude'] as num?)?.toDouble() ?? lng;
+      }
+    } catch (_) {
+      // Gunakan koordinat default Pekanbaru
+    }
+
+    final url = 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
+    final teks = '📍 $namaKos\nTap untuk buka Google Maps';
+    if (!mounted) return;
+    setState(() {
+      _p.pesan.add(
+        Pesan(
+          teks: teks,
+          dariSaya: true,
+          waktu: waktuSekarang(),
+          locationUrl: url,
+        ),
+      );
+    });
+    _gulirKeBawah();
+    ApiService.sendChatMessage(tenantName: _p.nama, message: '📍 $namaKos ($url)')
+        .catchError((_) => <String, dynamic>{});
+
+    // Sekaligus buka Google Maps agar langsung terlihat petanya
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   void _tampilPilihanLampiran() {
     showModalBottomSheet(
       context: context,
@@ -259,7 +347,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     color: Colors.indigo,
                     onTap: () {
                       Navigator.pop(ctx);
-                      _kirimTeksKhusus('📄 Dokumen terlampir');
+                      _pilihDokumen();
                     },
                   ),
                   _itemLampiran(
@@ -268,7 +356,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     color: Colors.pink,
                     onTap: () {
                       Navigator.pop(ctx);
-                      _kirimTeksKhusus('📷 Foto dari kamera');
+                      _ambilFoto(ImageSource.camera);
                     },
                   ),
                   _itemLampiran(
@@ -277,7 +365,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     color: Colors.purple,
                     onTap: () {
                       Navigator.pop(ctx);
-                      _kirimTeksKhusus('🖼️ Foto dari galeri');
+                      _ambilFoto(ImageSource.gallery);
                     },
                   ),
                   _itemLampiran(
@@ -286,7 +374,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     color: Colors.green,
                     onTap: () {
                       Navigator.pop(ctx);
-                      _kirimTeksKhusus('📍 Lokasi Kos Saya');
+                      _kirimLokasi();
                     },
                   ),
                 ],
@@ -424,12 +512,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 reverse: true, // pesan terbaru selalu di bawah
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(11, 16, 11, 12),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
                 itemCount: pesan.length,
                 itemBuilder: (context, i) {
                   final m = pesan[pesan.length - 1 - i];
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: _Bubble(pesan: m),
                   );
                 },
@@ -459,8 +547,17 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         gradient: _merekam
             ? const LinearGradient(colors: [kTeal, Color(0xFFF5F5F5)])
             : null,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: _merekam ? null : kCardShadow,
+        borderRadius: BorderRadius.circular(24),
+        border: _merekam ? null : Border.all(color: const Color(0x180F9D9D)),
+        boxShadow: _merekam
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x12000000),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -724,69 +821,111 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final saya = pesan.dariSaya;
-    final maxLebar = MediaQuery.of(context).size.width * 0.72;
+    final maxLebar = MediaQuery.of(context).size.width * 0.76;
     final keterangan = pesan.voiceNote
         ? '${formatDurasi(pesan.durasiVoice ?? 0)}  ${pesan.waktu}'
         : pesan.waktu;
+
+    final metaWaktu = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          keterangan,
+          style: poppins(
+            size: 10,
+            weight: FontWeight.w400,
+            color: saya ? const Color(0xCCFFFFFF) : _waktuTerima,
+          ),
+        ),
+        if (saya) ...[
+          const SizedBox(width: 3),
+          const Icon(
+            Icons.done_all,
+            size: 14,
+            color: Color(0xDDFFFFFF),
+          ),
+        ],
+      ],
+    );
 
     return Align(
       alignment: saya ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxLebar),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 12, 6),
+          padding: const EdgeInsets.fromLTRB(14, 9, 12, 8),
           decoration: BoxDecoration(
             color: saya ? kTeal : Colors.white,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(16),
-              topRight: const Radius.circular(16),
-              bottomLeft: Radius.circular(saya ? 16 : 4),
-              bottomRight: Radius.circular(saya ? 4 : 16),
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(saya ? 18 : 4),
+              bottomRight: Radius.circular(saya ? 4 : 18),
             ),
-            boxShadow: kCardShadow,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (pesan.voiceNote)
-                _VoiceBubble(pesan: pesan)
-              else
-                Text(
-                  pesan.teks ?? '',
-                  style: poppins(
-                    size: 14,
-                    weight: FontWeight.w400,
-                    color: saya ? _teksKirim : _teksTerima,
-                  ),
-                ),
-              const SizedBox(height: 3),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      keterangan,
-                      style: poppins(
-                        size: 9,
-                        weight: FontWeight.w400,
-                        color: saya ? const Color(0xCCFFFFFF) : _waktuTerima,
-                      ),
-                    ),
-                    if (saya) ...[
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.done_all,
-                        size: 13,
-                        color: Color(0xCCFFFFFF),
-                      ),
-                    ],
-                  ],
-                ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x12000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
               ),
             ],
           ),
+          child: pesan.voiceNote
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _VoiceBubble(pesan: pesan),
+                    const SizedBox(height: 4),
+                    metaWaktu,
+                  ],
+                )
+              : pesan.imagePath != null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.file(
+                            File(pesan.imagePath!),
+                            width: 210,
+                            height: 170,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        metaWaktu,
+                      ],
+                    )
+                  : GestureDetector(
+                      onTap: pesan.locationUrl != null
+                          ? () => launchUrl(
+                                Uri.parse(pesan.locationUrl!),
+                                mode: LaunchMode.externalApplication,
+                              )
+                          : null,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        spacing: 10,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            pesan.teks ?? '',
+                            style: poppins(
+                              size: 14,
+                              weight: FontWeight.w400,
+                              color: saya ? _teksKirim : _teksTerima,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 1),
+                            child: metaWaktu,
+                          ),
+                        ],
+                      ),
+                    ),
         ),
       ),
     );

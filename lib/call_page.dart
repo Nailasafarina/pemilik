@@ -29,24 +29,18 @@ class _CallPageState extends State<CallPage> {
   bool _speaker = false;
   bool _mute = false;
   int _detik = 0;
-  Timer? _timerSambung;
   Timer? _timerDurasi;
 
   @override
   void initState() {
     super.initState();
-    if (widget.panggilanMasuk) {
-      _status = _StatusPanggilan.masuk;
-    } else {
-      _status = _StatusPanggilan.memanggil;
-      // Simulasi: setelah 3 detik panggilan tersambung
-      _timerSambung = Timer(const Duration(seconds: 3), _sambungkan);
-    }
+    _status = widget.panggilanMasuk
+        ? _StatusPanggilan.masuk
+        : _StatusPanggilan.memanggil;
   }
 
   @override
   void dispose() {
-    _timerSambung?.cancel();
     _timerDurasi?.cancel();
     super.dispose();
   }
